@@ -1,0 +1,438 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.vitexsoftware/mcp-server-bgmusic",
+  "title": "Background Music MCP Server",
+  "description": "Compose background music in NumPy and put it under videos.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/VitexSoftware/mcp-server-bgmusic",
+  "repository": {
+    "url": "https://github.com/VitexSoftware/mcp-server-bgmusic",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "mcp-server-bgmusic",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MCP_SERVER_BGMUSIC_READ_ONLY",
+          "description": "Set to true to offer only the listing tools and write no files",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "false",
+          "choices": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "MCP_SERVER_BGMUSIC_OUTPUT_DIR",
+          "description": "Directory for generated tracks and videos; default ~/.local/share/mcp-server-bgmusic",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "MCP_SERVER_BGMUSIC_MEDIA_ROOT",
+          "description": "Videos are read only from this directory (and OUTPUT_DIR); default is the home directory",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "MCP_SERVER_BGMUSIC_MAX_DURATION",
+          "description": "Longest track in seconds (1-900); memory use grows by about 4 MB per second",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "180"
+        },
+        {
+          "name": "MCP_SERVER_BGMUSIC_MAX_STORAGE_MB",
+          "description": "Refuse new files when OUTPUT_DIR would exceed this many MiB",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "2048"
+        },
+        {
+          "name": "MCP_SERVER_BGMUSIC_MAX_INLINE_KB",
+          "description": "Largest audio file in KiB attached to an answer or served as a resource",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "512"
+        },
+        {
+          "name": "MCP_SERVER_BGMUSIC_FFMPEG_TIMEOUT",
+          "description": "Seconds one FFmpeg run may take (5-3600)",
+          "isRequired": false,
+          "isSecret": false,
+          "default": "120"
+        }
+      ]
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "cz.vitexsoftware.mcp": {
+        "uuid": "9cc58126-0c64-48c6-a9f7-6bf8952dca0a",
+        "author": {
+          "name": "Vítězslav Dvořák",
+          "url": "https://github.com/VitexSoftware"
+        },
+        "topics": [
+          "music-generation",
+          "audio",
+          "video-editing"
+        ],
+        "longDescription": [
+          "Synthesises instrumental background music on the CPU with NumPy: no samples, no AI model, no network access.",
+          "Tracks have an exact length, can loop seamlessly, reach a chosen loudness and are reproducible from a seed. FFmpeg adds compressed formats and lays music under videos."
+        ],
+        "category": "media",
+        "tags": [
+          "music",
+          "numpy",
+          "ffmpeg",
+          "background-music"
+        ],
+        "tools": [
+          {
+            "name": "list_styles",
+            "description": "List the available music styles with their default tempo and scale, plus the supported keys, scales and formats.",
+            "title": "List Music Styles",
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false,
+              "readOnlyHint": true
+            },
+            "inputSchema": {
+              "properties": {},
+              "type": "object",
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "list_tracks",
+            "description": "List previously generated tracks, newest first, with their settings and file paths.",
+            "title": "List Generated Tracks",
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false,
+              "readOnlyHint": true
+            },
+            "inputSchema": {
+              "properties": {
+                "limit": {
+                  "default": 20,
+                  "description": "Maximum number of tracks to return",
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object",
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "get_track",
+            "description": "Get the settings and file path of one generated track, optionally with the sound itself.",
+            "title": "Get Track",
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false,
+              "readOnlyHint": true
+            },
+            "inputSchema": {
+              "properties": {
+                "track_id": {
+                  "description": "Track ID returned by generate_music or list_tracks",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+                  "type": "string"
+                },
+                "include_audio": {
+                  "default": false,
+                  "description": "Attach the audio to the answer, if it is small enough",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "track_id"
+              ],
+              "type": "object",
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "generate_music",
+            "description": "Compose instrumental background music and save it as a new audio file on the server. The length is exact to the sample. Returns the file path, track ID, tempo, key, chords and seed. A three-minute track takes about 15 seconds.",
+            "title": "Generate Background Music",
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": false,
+              "openWorldHint": false,
+              "readOnlyHint": false
+            },
+            "inputSchema": {
+              "properties": {
+                "style": {
+                  "description": "Music style; list_styles describes them",
+                  "enum": [
+                    "lofi",
+                    "ambient",
+                    "cinematic",
+                    "corporate",
+                    "synthwave",
+                    "dub",
+                    "chiptune"
+                  ],
+                  "type": "string"
+                },
+                "duration_seconds": {
+                  "anyOf": [
+                    {
+                      "maximum": 180,
+                      "minimum": 0.5,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Exact length in seconds. Required unless video_path is given"
+                },
+                "video_path": {
+                  "anyOf": [
+                    {
+                      "maxLength": 4096,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Take the length from this video (mp4, mov, mkv, webm) on the server's disk instead of duration_seconds"
+                },
+                "bpm": {
+                  "anyOf": [
+                    {
+                      "maximum": 200,
+                      "minimum": 40,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Wished tempo. It is nudged so that whole bars or beats fill the length exactly; default depends on the style"
+                },
+                "key": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "C",
+                        "C#",
+                        "D",
+                        "D#",
+                        "E",
+                        "F",
+                        "F#",
+                        "G",
+                        "G#",
+                        "A",
+                        "A#",
+                        "B"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Root note; chosen by the seed when omitted"
+                },
+                "scale": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "major",
+                        "minor",
+                        "dorian",
+                        "mixolydian"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Scale: major is bright, minor is serious; default depends on the style"
+                },
+                "energy": {
+                  "default": 0.5,
+                  "description": "0 = calm and sparse without drums, 0.5 = normal, 1 = dense and driving",
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "melody": {
+                  "default": true,
+                  "description": "Include a lead melody. Turn it off for music under speech",
+                  "type": "boolean"
+                },
+                "loop": {
+                  "default": false,
+                  "description": "Make the end flow into the start seamlessly, without fades. Use wav, flac or ogg for gapless looping",
+                  "type": "boolean"
+                },
+                "fade_in_seconds": {
+                  "default": 0,
+                  "description": "Fade-in length; not available with loop",
+                  "maximum": 30,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "fade_out_seconds": {
+                  "anyOf": [
+                    {
+                      "maximum": 30,
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Fade-out length; default up to 2 s; not available with loop"
+                },
+                "loudness_lufs": {
+                  "default": -16,
+                  "description": "Integrated loudness: -16 for music alone, about -28 under speech",
+                  "maximum": -10,
+                  "minimum": -40,
+                  "type": "number"
+                },
+                "audio_format": {
+                  "default": "wav",
+                  "description": "File format; everything but wav needs FFmpeg on the server",
+                  "enum": [
+                    "wav",
+                    "flac",
+                    "mp3",
+                    "ogg",
+                    "m4a"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "anyOf": [
+                    {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Name used for the file and its metadata"
+                },
+                "seed": {
+                  "anyOf": [
+                    {
+                      "maximum": 4294967295,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "The same seed and settings give the same music; random when omitted"
+                },
+                "include_audio": {
+                  "default": false,
+                  "description": "Attach the audio to the answer, if it is small enough",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "style"
+              ],
+              "type": "object",
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "add_music_to_video",
+            "description": "Lay a generated track under a video and save the result as a new video file in the output directory; the original video is not changed and the picture is not re-encoded. A track shorter than the video repeats. Needs FFmpeg.",
+            "title": "Add Music To Video",
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": false,
+              "openWorldHint": false,
+              "readOnlyHint": false
+            },
+            "inputSchema": {
+              "properties": {
+                "video_path": {
+                  "description": "Video (mp4, mov, mkv, webm) on the server's disk",
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "track_id": {
+                  "description": "Track ID returned by generate_music or list_tracks",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+                  "type": "string"
+                },
+                "original_audio": {
+                  "default": "duck",
+                  "description": "duck = lower the music while the original sound is loud, mix = play both, replace = drop the original sound",
+                  "enum": [
+                    "duck",
+                    "mix",
+                    "replace"
+                  ],
+                  "type": "string"
+                },
+                "music_volume_db": {
+                  "default": 0,
+                  "description": "Volume change of the music in dB, e.g. -12 under speech",
+                  "maximum": 12,
+                  "minimum": -60,
+                  "type": "number"
+                },
+                "fade_out_seconds": {
+                  "default": 1,
+                  "description": "Fade the music out at the end of the video; use 0 for videos that loop",
+                  "maximum": 30,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "video_path",
+                "track_id"
+              ],
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    }
+  }
+}

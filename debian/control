@@ -1,0 +1,36 @@
+Source: mcp-server-bgmusic
+Section: sound
+Priority: optional
+Maintainer: Vítězslav Dvořák <info@vitexsoftware.cz>
+Build-Depends: debhelper-compat (= 13), dh-python, pybuild-plugin-pyproject, python3-all, python3-setuptools
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/VitexSoftware/mcp-server-bgmusic
+Vcs-Git: https://github.com/VitexSoftware/mcp-server-bgmusic.git
+Vcs-Browser: https://github.com/VitexSoftware/mcp-server-bgmusic
+
+Package: mcp-server-bgmusic
+Architecture: all
+Depends: ${misc:Depends}, ${python3:Depends},
+ python3-fastmcp (>= 4.1.4),
+ python3-mcp (>= 1:2.0.0),
+ python3-numpy (>= 1:1.26),
+ python3-pydantic (>= 2),
+Recommends: ffmpeg,
+Description: MCP server that composes background music
+ Model Context Protocol (MCP) server that lets AI agents compose
+ instrumental background music. The sound is synthesised on the CPU with
+ NumPy, without samples, AI models or network access. Tracks have an exact
+ length and can loop seamlessly.
+ .
+ With FFmpeg it also writes compressed formats and lays music under videos.
+
+Package: mcprack-mcp-server-bgmusic
+Architecture: all
+Depends: ${misc:Depends},
+ mcprack (>= 1.6.0),
+ mcp-server-bgmusic (= ${binary:Version}),
+Description: Registers Background Music MCP server into mcprack catalog
+ Companion package for mcp-server-bgmusic. Installing it registers
+ the mcp-server-bgmusic binary as an available MCP server in the local mcprack
+ instance; removing it unregisters it again.

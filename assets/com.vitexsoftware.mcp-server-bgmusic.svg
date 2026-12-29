@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Background Music MCP Server</title>
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="#1f2447"/>
+  <g stroke="#ff8a3d" stroke-width="32" stroke-linecap="round">
+    <path d="M96 300v40M160 260v120M224 316v24"/>
+    <path d="M416 280v72" />
+  </g>
+  <path d="M288 372V148l112-28v64l-80 20v168" fill="#fff"/>
+  <ellipse cx="272" cy="376" rx="50" ry="38" fill="#fff"/>
+</svg>

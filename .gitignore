@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.venv/
+.pytest_cache/
+.pybuild/
+debian/.debhelper/
+debian/*.debhelper.log
+debian/*.debhelper
+debian/*.substvars
+debian/debhelper-build-stamp
+debian/files
+debian/mcp-server-bgmusic/
+debian/mcprack-mcp-server-bgmusic/

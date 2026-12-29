@@ -1,0 +1,4 @@
+debian/com.vitexsoftware.mcp-server-bgmusic.metainfo.xml usr/share/metainfo/
+server.json usr/share/mcp-server-bgmusic/
+SKILL.md usr/share/mcp-server-bgmusic/
+assets/com.vitexsoftware.mcp-server-bgmusic.svg usr/share/icons/hicolor/scalable/apps/

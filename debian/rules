@@ -1,0 +1,13 @@
+#!/usr/bin/make -f
+
+export PYBUILD_NAME=mcp_server_bgmusic
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild
+
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/mcp-server-bgmusic
+
+override_dh_auto_test:
+	# Not run at build time: python3-mcp / python3-fastmcp are not guaranteed
+	# in the build chroot. See debian/tests/control (autopkgtest).
