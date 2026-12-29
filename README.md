@@ -40,6 +40,9 @@ The resource `bgmusic://tracks/{track_id}` returns the audio file for clients on
 
 No tool overwrites or deletes files, so the mcprack companion package registers the server with all tools enabled.
 All paths are on the machine where the server runs; under mcprack that means files the `mcprack` user can read.
+The mcprack service runs with `ProtectHome=true` and `PrivateTmp=true`, so it sees neither `/home` nor your `/tmp`. Put
+videos into `/var/lib/mcprack` (the default media root there), or set `MCP_SERVER_BGMUSIC_MEDIA_ROOT` to a readable
+directory outside `/home`.
 
 ### Example
 
