@@ -19,23 +19,24 @@ ENCODERS = {
     "ogg": ["-c:a", "libvorbis", "-q:a", "6"],
     "m4a": ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"],
 }
+PREVIEW_KBPS = (192, 160, 128, 96, 80, 64, 48)
 # A "video" may really be a playlist that points to other files or to the network,
 # so only real containers and local files are allowed.
 SAFE_INPUT = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"]
 
 
-def _run(command: list[str]) -> str:
+def _run(command: list[str]) -> bytes:
     program = shutil.which(command[0])
     if not program:
         raise StoreError("FFmpeg is not installed on the server. Install the ffmpeg package, or use the wav format.")
     try:
         # stdin must not be inherited: it carries the MCP protocol.
         done = subprocess.run([program, *command[1:]], stdin=subprocess.DEVNULL, capture_output=True,
-                              text=True, errors="replace", timeout=config.FFMPEG_TIMEOUT)
+                              timeout=config.FFMPEG_TIMEOUT)
     except subprocess.TimeoutExpired:
         raise StoreError(f"FFmpeg did not finish in {config.FFMPEG_TIMEOUT} s (MCP_SERVER_BGMUSIC_FFMPEG_TIMEOUT).") from None
     if done.returncode:
-        reason = (done.stderr.strip().splitlines() or ["unknown error"])[-1]
+        reason = (done.stderr.decode(errors="replace").strip().splitlines() or ["unknown error"])[-1]
         raise StoreError(f"FFmpeg failed: {reason[:300]}")
     return done.stdout
 
@@ -67,6 +68,18 @@ def write_audio(target: Path, audio: np.ndarray, audio_format: str, title: str) 
     finally:
         raw.unlink(missing_ok=True)
         encoded.unlink(missing_ok=True)
+
+
+def mp3_preview(source: Path, duration: float, max_bytes: int) -> tuple[bytes, int] | None:
+    """(MP3 data, kbit/s) that fits into max_bytes, or None when it would sound too poor. Writes no file."""
+    for rate in PREVIEW_KBPS:
+        if duration * rate * 1000 / 8 * 1.02 + 2048 > max_bytes:  # room for padding and headers
+            continue
+        data = _run(["ffmpeg", "-v", "error", "-i", str(source), "-map", "0:a:0", "-map_metadata", "-1",
+                     "-c:a", "libmp3lame", "-b:a", f"{rate}k", "-f", "mp3", "pipe:1"])
+        if len(data) <= max_bytes:
+            return data, rate
+    return None
 
 
 def resolve_video(raw: str) -> Path:

@@ -3,7 +3,7 @@
   "name": "io.github.vitexsoftware/mcp-server-bgmusic",
   "title": "Background Music MCP Server",
   "description": "Compose background music in NumPy and put it under videos.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "websiteUrl": "https://github.com/VitexSoftware/mcp-server-bgmusic",
   "repository": {
     "url": "https://github.com/VitexSoftware/mcp-server-bgmusic",
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "mcp-server-bgmusic",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "transport": {
         "type": "stdio"
       },
@@ -57,7 +57,7 @@
         },
         {
           "name": "MCP_SERVER_BGMUSIC_MAX_INLINE_KB",
-          "description": "Largest audio file in KiB attached to an answer or served as a resource",
+          "description": "Largest audio in KiB attached to an answer or served as a resource; bigger tracks are attached as an MP3 preview",
           "isRequired": false,
           "isSecret": false,
           "default": "512"
@@ -156,7 +156,7 @@
                 },
                 "include_audio": {
                   "default": false,
-                  "description": "Attach the audio to the answer, if it is small enough",
+                  "description": "Attach the audio to the answer; a file over the size limit is attached as an MP3 preview",
                   "type": "boolean"
                 }
               },
@@ -188,7 +188,8 @@
                     "corporate",
                     "synthwave",
                     "dub",
-                    "chiptune"
+                    "chiptune",
+                    "cyberhippy"
                   ],
                   "type": "string"
                 },
@@ -364,7 +365,7 @@
                 },
                 "include_audio": {
                   "default": false,
-                  "description": "Attach the audio to the answer, if it is small enough",
+                  "description": "Attach the audio to the answer; a file over the size limit is attached as an MP3 preview",
                   "type": "boolean"
                 }
               },

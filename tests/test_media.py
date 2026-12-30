@@ -1,5 +1,6 @@
 """FFmpeg: formats and videos."""
 
+import base64
 import importlib
 import shutil
 import subprocess
@@ -35,6 +36,30 @@ def test_formats(load, audio_format):  # noqa: F811
     path = Path(result.structured_content["path"])
     assert path.suffix == "." + audio_format and path.stat().st_size > 5000
     assert len(list(path.parent.iterdir())) == 2  # no temporary files left
+
+
+@pytest.mark.parametrize("audio_format", ["wav", "flac"])
+def test_oversized_audio_becomes_a_preview(load, tmp_path, audio_format):  # noqa: F811
+    server = load(MAX_INLINE_KB=100)
+    track = call(server, "generate_music", style="cyberhippy", duration_seconds=8, audio_format=audio_format).structured_content
+    files = sorted((tmp_path / "out").iterdir())
+    result = call(server, "get_track", track_id=track["track_id"], include_audio=True)
+    audio = [c for c in result.content if c.type == "audio"]
+    assert len(audio) == 1 and audio[0].mime_type == "audio/mpeg" and "MP3 preview" in text(result)
+    data = base64.b64decode(audio[0].data)
+    assert 40 * 1024 < len(data) <= 100 * 1024
+    assert sorted((tmp_path / "out").iterdir()) == files  # get_track is read-only
+    preview = tmp_path / "preview.mp3"
+    preview.write_bytes(data)
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(preview), "-f", "s16le", "-ac", "1", "-ar", "48000", "-"],
+                         check=True, capture_output=True).stdout
+    assert len(pcm) / 96000 == pytest.approx(8, abs=0.1)
+
+
+def test_no_preview_when_it_would_sound_too_poor(load):  # noqa: F811
+    result = call(load(MAX_INLINE_KB=10), "generate_music", style="lofi", duration_seconds=5, include_audio=True)
+    assert not result.is_error and "not attached" in text(result)
+    assert all(c.type == "text" for c in result.content)
 
 
 @pytest.mark.parametrize("name,sound,mode,expected", [
