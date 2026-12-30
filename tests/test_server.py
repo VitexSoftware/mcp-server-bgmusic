@@ -113,8 +113,6 @@ def test_generate_list_and_get(load, tmp_path):
     assert (track["bpm"], track["beats"], track["duration_seconds"]) == (96, 8, 5)
     assert path.stat().st_size == 44 + 5 * 48000 * 4
     assert call(server, "list_tracks").structured_content["tracks"][0]["track_id"] == track["track_id"]
-    big = call(server, "get_track", track_id=track["track_id"], include_audio=True)
-    assert "not attached" in text(big)  # 938 KiB is over the 512 KiB default
     assert sorted(p.suffix for p in path.parent.iterdir()) == [".json", ".wav"]
 
 
@@ -128,6 +126,14 @@ def test_inline_audio_and_resource(load):
         async with Client(server.mcp) as client:
             return await client.read_resource(f"bgmusic://tracks/{made.structured_content['track_id']}")
     assert asyncio.run(read())[0].blob == audio[0].data
+
+
+def test_oversized_audio_without_ffmpeg(load, monkeypatch):
+    server = load(MAX_INLINE_KB=100)
+    monkeypatch.setattr(server.media.shutil, "which", lambda name: None)
+    result = call(server, "generate_music", style="lofi", duration_seconds=2, include_audio=True)
+    assert not result.is_error and "not attached" in text(result) and "FFmpeg is not installed" in text(result)
+    assert all(c.type == "text" for c in result.content)
 
 
 @pytest.mark.parametrize("arguments", [

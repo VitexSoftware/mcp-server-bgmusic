@@ -5,7 +5,7 @@ description: Compose instrumental background music with the mcp-server-bgmusic M
 
 # Background music
 
-1. Pick a style. `list_styles` describes them: lofi, ambient, cinematic, corporate, synthwave, dub, chiptune.
+1. Pick a style. `list_styles` describes them: lofi, ambient, cinematic, corporate, synthwave, dub, chiptune, cyberhippy.
 2. Call `generate_music`.
    - For a video on the server's disk pass `video_path`; the track then has exactly its length. Otherwise pass `duration_seconds`.
    - Under speech: `melody=false`, `energy` 0.2-0.4, `loudness_lufs=-28`.
@@ -18,7 +18,7 @@ description: Compose instrumental background music with the mcp-server-bgmusic M
 
 You cannot hear the result. Say what you generated (style, tempo, key, length, file) and let the user judge the sound.
 
-Paths are on the machine where the server runs. If the user is elsewhere, use mp3 with `include_audio=true` for short
-tracks, or read the resource `bgmusic://tracks/{track_id}`.
+Paths are on the machine where the server runs. If the user is elsewhere, use `include_audio=true`: a file over
+the size limit comes as an MP3 preview, so never generate it again in another format. Or read the resource `bgmusic://tracks/{track_id}`.
 
 The server never deletes anything. When the storage limit is reached, ask the user to clean the output directory.

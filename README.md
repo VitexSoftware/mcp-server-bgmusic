@@ -1,15 +1,15 @@
 # mcp-server-bgmusic
 
 MCP server that composes instrumental background music. Everything is synthesised on the CPU in
-[NumPy](https://numpy.org/): no samples, no AI model, no network access. FFmpeg is optional; it adds compressed
-formats and puts music under videos.
+[NumPy](https://numpy.org/): no samples, no AI model, no network access. FFmpeg adds compressed formats, previews
+and music under videos; the Debian package installs it, from source it is optional.
 
 - **Exact length.** The tempo is nudged so that whole bars (or beats) fill the length: 2 bars at 96 BPM = 5.000 s.
 - **Seamless loops.** Echo and reverb from the end flow into the start.
 - **Set loudness.** Integrated loudness in LUFS (ITU-R BS.1770), peaks held at -1.5 dBFS.
 - **Reproducible.** The same seed and settings give the same track.
 
-Styles: `lofi`, `ambient`, `cinematic`, `corporate`, `synthwave`, `dub`, `chiptune`.
+Styles: `lofi`, `ambient`, `cinematic`, `corporate`, `synthwave`, `dub`, `chiptune`, `cyberhippy`.
 
 ## Installation
 
@@ -64,7 +64,7 @@ No variable is secret and none is required.
 | `MCP_SERVER_BGMUSIC_MEDIA_ROOT` | home directory | Videos are read only from here and from the output directory |
 | `MCP_SERVER_BGMUSIC_MAX_DURATION` | `180` | Longest track in seconds (1-900); memory use grows by about 4 MB per second |
 | `MCP_SERVER_BGMUSIC_MAX_STORAGE_MB` | `2048` | New files are refused above this size of the output directory |
-| `MCP_SERVER_BGMUSIC_MAX_INLINE_KB` | `512` | Largest audio attached to an answer or served as a resource |
+| `MCP_SERVER_BGMUSIC_MAX_INLINE_KB` | `512` | Largest audio attached to an answer or served as a resource. A bigger track is attached as an MP3 preview of 48-192 kbit/s that fits |
 | `MCP_SERVER_BGMUSIC_FFMPEG_TIMEOUT` | `120` | Seconds for one FFmpeg run (5-3600) |
 
 ## Development

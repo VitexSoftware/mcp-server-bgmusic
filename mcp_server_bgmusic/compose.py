@@ -44,7 +44,11 @@ class Style:
     drums: dict = field(default_factory=dict)        # name -> ((step, gain), ...)
     extra_drums: dict = field(default_factory=dict)  # added when energy >= 0.6
     pad: str = ""                     # sustained layer under the chords
-    arp: str = ""                     # arpeggio instrument
+    drone: str = ""                   # tonic held through all chords
+    arp: tuple = ()                   # arpeggio instruments, dark to bright; the track sweeps through them and back
+    arp_octave: int = 1               # relative to the chords
+    arp_sixteenths: bool = False      # 16ths at any energy, otherwise only when energy >= 0.6
+    melody_octave: int = 2            # relative to the root below middle C
     sevenths: bool = False
     swing: float = 0.0                # share of a 16th that off 16ths are late
     reverb: float = 0.2
@@ -82,14 +86,14 @@ STYLES = {
         "keys", (0, 6, 12), 1.4, "bass", ((0, 1.4, 0), (6, 1.4, 0), (12, 0.9, 1)), "bell",
         {"softkick": _hits((0, 8)), "clap": _hits((4, 12), 0.55), "shaker": _hits(range(0, 16, 2), 0.8)},
         {"softkick": _hits((4, 12), 0.8), "openhat": _hits((2, 6, 10, 14), 0.4)},
-        pad="pad", arp="pluck", reverb=0.25, echo=0.12, levels={"melody": 0.6},
+        pad="pad", arp=("pluck",), reverb=0.25, echo=0.12, levels={"melody": 0.6},
     ),
     "synthwave": Style(
         "Retro eighties synths: driving bass, arpeggio, gated snare", 96, "minor",
         "pad", (0,), 4.0, "synthbass", tuple((s, 0.42, 2 if s % 4 == 2 else 0) for s in range(0, 16, 2)), "lead",
         {"kick": _hits((0, 8)), "bigsnare": _hits((4, 12), 0.75), "hat": _hits(range(0, 16, 2), 0.8)},
         {"kick": _hits((4, 12), 0.9), "hat": _hits(range(1, 16, 2), 0.5), "openhat": _hits((14,), 0.6)},
-        arp="pluck", reverb=0.25, echo=0.22, pump=0.45, levels={"chords": 1.2},
+        arp=("pluck",), reverb=0.25, echo=0.22, pump=0.45, levels={"chords": 1.2},
     ),
     "dub": Style(
         "Laid-back reggae dub: off-beat skank, heavy bass, one-drop drums, long echoes", 72, "minor",
@@ -102,12 +106,20 @@ STYLES = {
         "Playful 8-bit game music: pulse-wave arpeggios and square bass", 138, "major",
         "", (), 0, "chipbass", tuple((s, 0.4, 2 if s % 8 == 6 else 0) for s in range(0, 16, 2)), "chip",
         {"kick": _hits((0, 8), 0.8), "snare": _hits((4, 12), 0.6), "hat": _hits(range(2, 16, 4), 0.8)},
-        {"hat": _hits(range(0, 16, 2), 0.5)}, arp="chip", reverb=0.05, echo=0.1,
+        {"hat": _hits(range(0, 16, 2), 0.5)}, arp=("chip",), arp_sixteenths=True, reverb=0.05, echo=0.1,
         levels={"bass": 0.5, "arp": 1.5, "melody": 1.4},
+    ),
+    "cyberhippy": Style(
+        "Psychedelic dub: sitar over a didgeridoo-like drone, bubbling acid line, skank and long echoes", 72, "dorian",
+        "skank", (2, 6, 10, 14), 0.2, "bass", ((0, 0.9, 0), (6, 0.45, 0), (8, 0.7, 1), (11, 0.45, 2), (14, 0.45, 0)), "sitar",
+        {"kick": _hits((0, 8)), "rim": _hits((8,), 0.9), "hat": tuple((s, 0.9 if s % 4 == 2 else 0.5) for s in range(0, 16, 2))},
+        {"kick": _hits((4, 12), 0.8), "shaker": _hits(range(1, 16, 2), 0.6), "openhat": ((14, 0.4),)},
+        pad="pad", drone="drone", arp=("acid_dark", "acid", "acid_bright"), arp_octave=-1, arp_sixteenths=True, melody_octave=1,
+        swing=0.12, reverb=0.3, echo=0.4, pump=0.2, levels={"melody": 1.5, "arp": 1.7, "pad": 0.6},
     ),
 }
 
-LEVELS = {"chords": 0.5, "pad": 0.22, "bass": 0.5, "arp": 0.32, "melody": 0.38, "drums": 0.65}
+LEVELS = {"chords": 0.5, "pad": 0.22, "drone": 0.3, "bass": 0.5, "arp": 0.32, "melody": 0.38, "drums": 0.65}
 DRUM_PAN = {"hat": 0.25, "openhat": 0.25, "shaker": -0.3, "rim": -0.2}
 DRUM_GAIN = {"hat": 0.55, "openhat": 0.45, "shaker": 0.55, "crash": 0.4, "snare": 0.7, "softsnare": 0.75, "bigsnare": 0.7, "rim": 0.7, "clap": 0.7}
 
@@ -251,6 +263,9 @@ def compose(style: str, duration: float, *, bpm=None, key=None, scale=None, ener
             for midi in voicing:
                 play(spec.pad, midi, 4.0, at(bar, 0), level["pad"], reverb=spec.reverb)
 
+        if spec.drone:
+            play(spec.drone, root - 12, bar_beats, at(bar, 0), level["drone"], reverb=spec.reverb)
+
         # Bass around E1-D#2
         low = 28 + (pitch(degree) - 28) % 12
         for step, long, kind in (((0, 4.0, 0),) if last else spec.bass_steps):
@@ -259,10 +274,12 @@ def compose(style: str, duration: float, *, bpm=None, key=None, scale=None, ener
 
         # Arpeggio over two octaves
         if spec.arp and on["arp"] and not last:
-            notes = [m + 12 for m in voicing[:3]] + [voicing[0] + 24]
-            for i, step in enumerate(range(0, 16, 1 if energy >= 0.6 or style == "chiptune" else 2)):
+            notes = [m + 12 * spec.arp_octave for m in voicing[:3]] + [voicing[0] + 12 * (spec.arp_octave + 1)]
+            sweep = 1 - abs(2 * (bar + 0.5) / bars - 1)  # 0 at both ends of the track, 1 in the middle
+            instrument = spec.arp[min(len(spec.arp) - 1, int(sweep * len(spec.arp)))]
+            for i, step in enumerate(range(0, 16, 1 if energy >= 0.6 or spec.arp_sixteenths else 2)):
                 if inside(step):
-                    play(spec.arp, notes[arp_order[i % 4]], 0.3, at(bar, step, 0.002), level["arp"] * (1.0 if step % 4 == 0 else 0.75),
+                    play(instrument, notes[arp_order[i % 4]], 0.3, at(bar, step, 0.002), level["arp"] * (1.0 if step % 4 == 0 else 0.75),
                          pan=0.4 * math.sin(i * 1.3), reverb=spec.reverb, echo=spec.echo)
 
         # Melody: chord tones on the beat, neighbouring scale tones between them
@@ -277,7 +294,7 @@ def compose(style: str, duration: float, *, bpm=None, key=None, scale=None, ener
                     candidate = min((degree + d + 7 * o for d in (0, 2, 4) for o in range(-2, 2)), key=lambda c: abs(c - position))
                     position = candidate
                 following = rhythm[i + 1] if i + 1 < len(rhythm) else 16
-                play(spec.melody, pitch(candidate) + 24, min(1.5, (following - step) / 4), at(bar, step, 0.005),
+                play(spec.melody, pitch(candidate) + 12 * spec.melody_octave, min(1.5, (following - step) / 4), at(bar, step, 0.005),
                      level["melody"] * (0.8 + 0.2 * rng.random()), pan=-0.12, reverb=spec.reverb * 1.3, echo=spec.echo)
 
         # Drums

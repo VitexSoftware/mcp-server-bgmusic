@@ -16,14 +16,14 @@ Depends: ${misc:Depends}, ${python3:Depends},
  python3-mcp (>= 1:2.0.0),
  python3-numpy (>= 1:1.26),
  python3-pydantic (>= 2),
-Recommends: ffmpeg,
+ ffmpeg,
 Description: MCP server that composes background music
  Model Context Protocol (MCP) server that lets AI agents compose
  instrumental background music. The sound is synthesised on the CPU with
  NumPy, without samples, AI models or network access. Tracks have an exact
  length and can loop seamlessly.
  .
- With FFmpeg it also writes compressed formats and lays music under videos.
+ It also writes compressed formats and lays music under videos with FFmpeg.
 
 Package: mcprack-mcp-server-bgmusic
 Architecture: all

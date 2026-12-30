@@ -38,7 +38,7 @@ mcp = FastMCP(
 )
 _render_slot = asyncio.Semaphore(1)  # rendering needs hundreds of MB; one at a time
 
-Style = Literal["lofi", "ambient", "cinematic", "corporate", "synthwave", "dub", "chiptune"]
+Style = Literal["lofi", "ambient", "cinematic", "corporate", "synthwave", "dub", "chiptune", "cyberhippy"]
 Key = Literal["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 Scale = Literal["major", "minor", "dorian", "mixolydian"]
 AudioFormat = Literal["wav", "flac", "mp3", "ogg", "m4a"]
@@ -46,14 +46,28 @@ TrackId = Annotated[str, Field(description="Track ID returned by generate_music 
 
 
 def _audio_blocks(track: dict) -> list:
-    """The sound itself for the client, unless it is too big for the model's context."""
+    """The sound itself for the client; a file too big for the model's context becomes an MP3 preview."""
     limit = config.MAX_INLINE_KB * 1024
-    if track["size_bytes"] > limit:
-        return [TextContent(type="text", text=(
-            f"Audio not attached: the file has {track['size_bytes'] // 1024} KiB and the limit is {config.MAX_INLINE_KB} KiB. "
-            "Use the path, or generate a shorter track or the mp3 format."))]
-    data = base64.b64encode(Path(track["path"]).read_bytes()).decode()
-    return [AudioContent(type="audio", data=data, mimeType=store.MIME_TYPES[track["format"]])]
+    if track["size_bytes"] <= limit:
+        return [_audio(Path(track["path"]).read_bytes(), track["format"])]
+    size = f"the file has {track['size_bytes'] // 1024} KiB and the limit is {config.MAX_INLINE_KB} KiB"
+    try:
+        preview = media.mp3_preview(Path(track["path"]), track["duration_seconds"], limit)
+    except StoreError as exc:  # the track itself is fine, so this is not an error of the tool
+        return [TextContent(type="text", text=f"Audio not attached: {size}. No preview: {exc}")]
+    if preview is None:
+        return [TextContent(type="text", text=f"Audio not attached: {size}, too little even for an MP3 preview. Use the path.")]
+    data, rate = preview
+    return [TextContent(type="text", text=f"Attached is an MP3 preview ({rate} kbit/s): {size}. The full quality is at the path."),
+            _audio(data, "mp3")]
+
+
+def _audio(data: bytes, audio_format: str) -> AudioContent:
+    return AudioContent(type="audio", data=base64.b64encode(data).decode(), mimeType=store.MIME_TYPES[audio_format])
+
+
+async def _track_result(track: dict, include_audio: bool) -> ToolResult:
+    return _result(track, _describe(track), await asyncio.to_thread(_audio_blocks, track) if include_audio else None)
 
 
 def _result(data: dict, text: str, extra: list | None = None) -> ToolResult:
@@ -107,11 +121,11 @@ async def list_tracks(
 )
 async def get_track(
     track_id: TrackId,
-    include_audio: Annotated[bool, Field(description="Attach the audio to the answer, if it is small enough")] = False,
+    include_audio: Annotated[bool, Field(description="Attach the audio to the answer; a file over the size limit is attached as an MP3 preview")] = False,
 ) -> ToolResult:
     try:
         track = await asyncio.to_thread(store.get, track_id)
-        return _result(track, _describe(track), _audio_blocks(track) if include_audio else None)
+        return await _track_result(track, include_audio)
     except StoreError as exc:
         raise ToolError(str(exc)) from None
 
@@ -167,7 +181,7 @@ async def generate_music(
     audio_format: Annotated[AudioFormat, Field(description="File format; everything but wav needs FFmpeg on the server")] = "wav",
     title: Annotated[str | None, Field(description="Name used for the file and its metadata", min_length=1, max_length=100)] = None,
     seed: Annotated[int | None, Field(description="The same seed and settings give the same music; random when omitted", ge=0, le=2**32 - 1)] = None,
-    include_audio: Annotated[bool, Field(description="Attach the audio to the answer, if it is small enough")] = False,
+    include_audio: Annotated[bool, Field(description="Attach the audio to the answer; a file over the size limit is attached as an MP3 preview")] = False,
 ) -> ToolResult:
     if (duration_seconds is None) == (video_path is None):
         raise ToolError("Give either duration_seconds or video_path.")
@@ -188,7 +202,7 @@ async def generate_music(
         }
         async with _render_slot:
             track = await asyncio.to_thread(_generate, duration_seconds, audio_format, title, settings)
-        return _result(track, _describe(track), _audio_blocks(track) if include_audio else None)
+        return await _track_result(track, include_audio)
     except StoreError as exc:
         raise ToolError(str(exc)) from None
     except OSError as exc:

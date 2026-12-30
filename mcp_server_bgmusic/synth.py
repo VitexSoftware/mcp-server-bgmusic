@@ -159,9 +159,52 @@ def _skank(freq, dur):
     return out * np.exp(-9 * t) * _envelope(len(t), 0.003, 0.06) * 0.4
 
 
+def _sitar(freq, dur):
+    """Plucked string; the bridge makes a buzz that slides down through the harmonics."""
+    t = _time(dur + 1.2)
+    phase = _phase(freq, t) - 0.02 * freq * (1 - np.exp(-45 * t)) / 45  # starts slightly flat, settles in 50 ms
+    centre = 4 + 18 * np.exp(-2.5 * t)
+    out = np.zeros_like(t)
+    for k in range(1, 31):
+        if freq * k > 16_000:
+            break
+        buzz = 0.3 * np.exp(-(((k - centre) / 3) ** 2)) * np.exp(-1.6 * t)
+        amp = np.exp(-(1.2 + 0.35 * k) * t) / k ** 1.1 + buzz / k ** 0.4
+        out += (amp * np.sin(TAU * k * phase)).astype(np.float32)
+    return out * _envelope(len(t), 0.002, 0.5) * 0.4
+
+
+def _drone(freq, dur):
+    """Didgeridoo-like: a vowel formant that opens and closes four times per note."""
+    t = _time(dur + 0.25)
+    formant = 520 + 330 * np.sin(TAU * (4 * t / dur - 0.25))
+    out = np.zeros_like(t)
+    for k in range(1, 25):
+        if freq * k > 1800:
+            break
+        amp = (0.3 + 2 * np.exp(-(((freq * k - formant) / 170) ** 2))) / k
+        out += (amp * np.sin(TAU * _phase(freq * k, t))).astype(np.float32)
+    return out * _envelope(len(t), 0.25, 0.25) * 0.5
+
+
+def _acid(freq, dur, cutoff):
+    """Saw through a resonant low-pass whose cutoff drops quickly after the attack."""
+    t = _time(dur + 0.03)
+    sweep = cutoff * (1 + 2.2 * np.exp(-16 * t))
+    out = np.zeros_like(t)
+    for k in range(1, 65):
+        if freq * k > 9000:
+            break
+        ratio = (freq * k / sweep) ** 2
+        out += (np.sin(TAU * _phase(freq * k, t)) / k / np.sqrt((1 - ratio) ** 2 + ratio / 20)).astype(np.float32)
+    return np.tanh(0.7 * out) * np.exp(-6 * t) * _envelope(len(t), 0.004, 0.03) * 0.5
+
+
 INSTRUMENTS = {
     "epiano": _epiano, "keys": _keys, "pluck": _pluck, "bell": _bell, "pad": _pad, "strings": _strings,
     "bass": _bass, "synthbass": _synthbass, "lead": _lead, "chip": _chip, "chipbass": _chipbass, "skank": _skank,
+    "sitar": _sitar, "drone": _drone, "acid_dark": lambda f, d: _acid(f, d, 380), "acid": lambda f, d: _acid(f, d, 750),
+    "acid_bright": lambda f, d: _acid(f, d, 1400),
 }
 
 
