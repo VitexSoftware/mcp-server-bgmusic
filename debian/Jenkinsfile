@@ -5,10 +5,10 @@
 // Only debian:trixie is enabled (repo.vitexsoftware.com as of 2026-12-29). The others cannot install the packages yet.
 String[] distributions = [
     'debian:trixie',
-    // 'debian:forky',     // python3-mcp is not published and python3-fastmcp is 3.2.4 (>= 4.1.4 needed)
+    'debian:forky',
     // 'debian:bookworm',  // mcprack (companion dependency) is not published
     // 'ubuntu:noble',     // mcprack is not published
-    // 'ubuntu:resolute',  // mcprack is not published, python3-fastmcp 4.0.0~b3 is too old
+    'ubuntu:resolute',
 ]
 
 String vendor = 'vitexsoftware'
